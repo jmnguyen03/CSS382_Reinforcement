@@ -20,49 +20,56 @@
 # value iteration.
 
 def question2():
+    # Overcoming bridge crossing challenges by completely eliminating choice risk
     answerDiscount = 0.9
-    answerNoise = 0.2
+    answerNoise = 0.0 # Zero noise guarantees the agent won't fall off the edge randomly
     return answerDiscount, answerNoise
 
 def question3a():
-    answerDiscount = None
-    answerNoise = None
-    answerLivingReward = None
+    # Close exit, risk cliff: High living risk penalty, horizon length short, no noise
+    answerDiscount = 0.2
+    answerNoise = 0.0
+    answerLivingReward = -1.0
     return answerDiscount, answerNoise, answerLivingReward
     # If not possible, return 'NOT POSSIBLE'
 
 def question3b():
-    answerDiscount = None
-    answerNoise = None
-    answerLivingReward = None
+    # Close exit, avoid cliff: Moderate discount, noise prevents border line walking
+    answerDiscount = 0.3    
+    answerNoise = 0.2
+    answerLivingReward = -0.5
     return answerDiscount, answerNoise, answerLivingReward
     # If not possible, return 'NOT POSSIBLE'
 
 def question3c():
-    answerDiscount = None
-    answerNoise = None
-    answerLivingReward = None
+    # Far exit, risk cliff: Deep discount keeps distant reward valuable, no safety buffer
+    answerDiscount = 0.9
+    answerNoise = 0.0
+    answerLivingReward = -1.0
     return answerDiscount, answerNoise, answerLivingReward
     # If not possible, return 'NOT POSSIBLE'
 
 def question3d():
-    answerDiscount = None
-    answerNoise = None
-    answerLivingReward = None
+    # Far exit, avoid cliff: High discount, noise enforces a wider safety buffer
+    answerDiscount = 0.9
+    answerNoise = 0.2
+    answerLivingReward = -0.5
     return answerDiscount, answerNoise, answerLivingReward
     # If not possible, return 'NOT POSSIBLE'
 
 def question3e():
-    answerDiscount = None
-    answerNoise = None
-    answerLivingReward = None
+    # Never terminate: Living reward becomes actively beneficial over finishing
+    answerDiscount = 0.9
+    answerNoise = 0.2
+    answerLivingReward = 10.0
     return answerDiscount, answerNoise, answerLivingReward
     # If not possible, return 'NOT POSSIBLE'
 
 def question8():
+    # Learning optimum bridge strategy within a fixed limitation of 50 runs
     answerEpsilon = None
     answerLearningRate = None
-    return answerEpsilon, answerLearningRate
+    return 'NOT POSSIBLE' # 50 rounds are statistically inadequate for robust validation
     # If not possible, return 'NOT POSSIBLE'
 
 if __name__ == '__main__':

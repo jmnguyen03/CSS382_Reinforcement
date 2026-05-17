@@ -43,7 +43,8 @@ class QLearningAgent(ReinforcementAgent):
         ReinforcementAgent.__init__(self, **args)
 
         "*** YOUR CODE HERE ***"
-
+        self.qValues = util.Counter() # Map tuple structures (state, action) to value 
+        
     def getQValue(self, state, action):
         """
           Returns Q(state,action)
@@ -51,7 +52,7 @@ class QLearningAgent(ReinforcementAgent):
           or the Q node value otherwise
         """
         "*** YOUR CODE HERE ***"
-        util.raiseNotDefined()
+        return self.qValues[(state, action)]
 
 
     def computeValueFromQValues(self, state):
@@ -62,7 +63,17 @@ class QLearningAgent(ReinforcementAgent):
           terminal state, you should return a value of 0.0.
         """
         "*** YOUR CODE HERE ***"
-        util.raiseNotDefined()
+        actions = self.getLegalActions(state)
+        if len(actions) == 0:
+            return 0.0
+            
+        # Loop over legal actions and access via getQValue to handle unseen states safely
+        max_q = float('-inf')
+        for action in actions:
+            q_val = self.getQValue(state, action)
+            if q_val > max_q:
+                max_q = q_val
+        return max_q
 
     def computeActionFromQValues(self, state):
         """
@@ -71,7 +82,21 @@ class QLearningAgent(ReinforcementAgent):
           you should return None.
         """
         "*** YOUR CODE HERE ***"
-        util.raiseNotDefined()
+        actions = self.getLegalActions(state)
+        if len(actions) == 0:
+            return None
+        
+        # Get the optimal Q-value achievable
+        max_q = self.computeValueFromQValues(state)
+        
+        # Filter all actions that produce this maximum value to handle ties properly
+        best_actions = []
+        for action in actions:
+            if self.getQValue(state, action) == max_q:
+                best_actions.append(action)
+                
+        # Break ties uniformly at random as instructed
+        return random.choice(best_actions)
 
     def getAction(self, state):
         """
@@ -86,11 +111,15 @@ class QLearningAgent(ReinforcementAgent):
         """
         # Pick Action
         legalActions = self.getLegalActions(state)
-        action = None
-        "*** YOUR CODE HERE ***"
-        util.raiseNotDefined()
+        if len(legalActions) == 0:
+            return None
+            
+        # Epsilon Greedy Selection - Balance exploration vs exploitation 
+        if util.flipCoin(self.epsilon):
+            return random.choice(legalActions) # Explore random valid action
+        else:
+            return self.computeActionFromQValues(state) # Exploit known policy values 
 
-        return action
 
     def update(self, state, action, nextState, reward):
         """
@@ -102,7 +131,14 @@ class QLearningAgent(ReinforcementAgent):
           it will be called on your behalf
         """
         "*** YOUR CODE HERE ***"
-        util.raiseNotDefined()
+        # Apply Temporal Difference update equation 
+        current_q = self.getQValue(state, action)
+        next_max_q = self.computeValueFromQValues(nextState)
+        
+        # Target estimation = immediate reward + discounted subsequent potential rewards 
+        target = reward + self.discount * next_max_q
+        # Adjust value proportionally matching our learning rate parameter alpha 
+        self.qValues[(state, action)] = (1 - self.alpha) * current_q + self.alpha * target
 
     def getPolicy(self, state):
         return self.computeActionFromQValues(state)
@@ -165,14 +201,28 @@ class ApproximateQAgent(PacmanQAgent):
           where * is the dotProduct operator
         """
         "*** YOUR CODE HERE ***"
-        util.raiseNotDefined()
+        # Q(s,a) is computed via dot product: sum of features * weights 
+        features = self.featExtractor.getFeatures(state, action)
+        q_val = 0.0
+        for feature in features:
+            q_val += features[feature] * self.weights[feature]
+        return q_val
 
     def update(self, state, action, nextState, reward):
         """
            Should update your weights based on transition
         """
         "*** YOUR CODE HERE ***"
-        util.raiseNotDefined()
+        features = self.featExtractor.getFeatures(state, action)
+        q_val = self.getQValue(state, action)
+        next_max_q = self.computeValueFromQValues(nextState)
+        
+        # Calculate total difference offset using self.discount
+        correction = (reward + self.discount * next_max_q) - q_val
+        
+        # Adjust values for each feature based on current offset scaling
+        for feature in features:
+            self.weights[feature] += self.alpha * correction * features[feature]
 
     def final(self, state):
         "Called at the end of each game."

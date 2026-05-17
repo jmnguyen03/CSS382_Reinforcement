@@ -62,6 +62,26 @@ class ValueIterationAgent(ValueEstimationAgent):
     def runValueIteration(self):
         # Write value iteration code here
         "*** YOUR CODE HERE ***"
+        for _ in range(self.iterations):
+            # Use a temporary counter to achieve 'batch' updates based entirely on V_(k-1)
+            next_values = util.Counter()
+            
+            for state in self.mdp.getStates():
+                if self.mdp.isTerminal(state):
+                    next_values[state] = 0.0
+                else:
+                    actions = self.mdp.getPossibleActions(state)
+                    if len(actions) > 0:
+                        # Find the maximum Q-Value among all legal actions from this state
+                        max_val = float('-inf')
+                        for action in actions:
+                            q_val = self.computeQValueFromValues(state, action)
+                            if q_val > max_val:
+                                max_val = q_val
+                        next_values[state] = max_val
+            
+            # Commit the full batch update to our primary values dictionary
+            self.values = next_values
 
 
     def getValue(self, state):
@@ -77,6 +97,15 @@ class ValueIterationAgent(ValueEstimationAgent):
           value function stored in self.values.
         """
         "*** YOUR CODE HERE ***"
+        # Calculate expected utility of taking an action in a state: sum( T*(R + gamma*V) )
+        q_value = 0.0
+        transitions = self.mdp.getTransitionStatesAndProbs(state, action)
+        
+        for nextState, prob in transitions:
+            reward = self.mdp.getReward(state, action, nextState)
+            q_value += prob * (reward + self.discount * self.values[nextState])
+            
+        return q_value
         util.raiseNotDefined()
 
     def computeActionFromValues(self, state):
@@ -89,6 +118,22 @@ class ValueIterationAgent(ValueEstimationAgent):
           terminal state, you should return None.
         """
         "*** YOUR CODE HERE ***"
+        if self.mdp.isTerminal(state):
+            return None
+        
+        actions = self.mdp.getPossibleActions(state)
+        if len(actions) == 0:
+            return None
+            
+        # Select the action that maximizes the calculated Q-Value
+        best_action = None
+        max_val = float('-inf')
+        for action in actions:
+            q_val = self.computeQValueFromValues(state, action)
+            if q_val > max_val:
+                max_val = q_val
+                best_action = action
+        return best_action
         util.raiseNotDefined()
 
     def getPolicy(self, state):
@@ -130,6 +175,21 @@ class AsynchronousValueIterationAgent(ValueIterationAgent):
 
     def runValueIteration(self):
         "*** YOUR CODE HERE ***"
+        states = self.mdp.getStates()
+        num_states = len(states)
+        if num_states == 0:
+            return
+
+        # Cyclic state updating scheme
+        for i in range(self.iterations):
+            state = states[i % num_states] # Loop cleanly back to beginning if iterations > total states
+            
+            if not self.mdp.isTerminal(state):
+                actions = self.mdp.getPossibleActions(state)
+                if len(actions) > 0:
+                    # Update single value in-place immediately
+                    max_q = max([self.computeQValueFromValues(state, a) for a in actions])
+                    self.values[state] = max_q
 
 class PrioritizedSweepingValueIterationAgent(AsynchronousValueIterationAgent):
     """
@@ -150,4 +210,47 @@ class PrioritizedSweepingValueIterationAgent(AsynchronousValueIterationAgent):
 
     def runValueIteration(self):
         "*** YOUR CODE HERE ***"
+        states = self.mdp.getStates()
+        
+        # 1. Map predecessors of all states using sets to guarantee zero duplicates
+        predecessors = {s: set() for s in states}
+        for s in states:
+            if not self.mdp.isTerminal(s):
+                for action in self.mdp.getPossibleActions(s):
+                    for nextState, prob in self.mdp.getTransitionStatesAndProbs(s, action):
+                        if prob > 0:
+                            predecessors[nextState].add(s)
+
+        # 2. Setup the priority queue
+        pq = util.PriorityQueue()
+
+        # 3. Calculate preliminary error gaps and insert into priority queue
+        for s in states:
+            if not self.mdp.isTerminal(s):
+                actions = self.mdp.getPossibleActions(s)
+                max_q = max([self.computeQValueFromValues(s, a) for a in actions])
+                diff = abs(self.values[s] - max_q)
+                # Use negative priority because priority queues track min values by default
+                pq.update(s, -diff)
+
+        # 4. Perform bounded priority sweep updates
+        for _ in range(self.iterations):
+            if pq.isEmpty():
+                break
+            
+            s = pq.pop()
+            if not self.mdp.isTerminal(s):
+                actions = self.mdp.getPossibleActions(s)
+                self.values[s] = max([self.computeQValueFromValues(s, a) for a in actions])
+
+            # Propagate variations upstream to our predecessor states
+            for p in predecessors[s]:
+                if not self.mdp.isTerminal(p):
+                    actions_p = self.mdp.getPossibleActions(p)
+                    max_q_p = max([self.computeQValueFromValues(p, a) for a in actions_p])
+                    diff = abs(self.values[p] - max_q_p)
+                    
+                    # Update priorities if bounds exceed our threshold parameter
+                    if diff > self.theta:
+                        pq.update(p, -diff)
 
